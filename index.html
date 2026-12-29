@@ -2,15 +2,16 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CNXNS</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect y='1' width='32' height='6' rx='3' fill='%23e07a5f'/><rect y='9' width='32' height='6' rx='3' fill='%2381b29a'/><rect y='17' width='32' height='6' rx='3' fill='%23f2cc8f'/><rect y='25' width='32' height='6' rx='3' fill='%238e9aca'/></svg>">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--bg:#fff;--ink:#121212;--tile:#f1f1ec;--line:#8a8a82;color-scheme:light}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Helvetica,Arial,sans-serif}
 main{max-width:640px;margin:auto;padding:20px 12px;text-align:center}
 input{box-sizing:border-box;width:100%;padding:12px;font-size:16px;border:2px solid var(--line);border-radius:8px;background:var(--tile);color:var(--ink)}
 button{font:inherit;font-weight:bold;border:2px solid var(--line);background:var(--tile);color:var(--ink);border-radius:8px;padding:10px 14px;margin:4px;cursor:pointer}
-#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 8px}
-#grid button{margin:0;height:84px;border:0;text-transform:uppercase;padding:2px;font-size:clamp(11px,3.2vw,15px);overflow-wrap:anywhere}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 8px}
+#grid button{margin:0;height:84px;border:0;text-transform:uppercase;padding:2px;font-size:16px;white-space:nowrap}
 #grid button.on{background:#6b6a61;color:#fff}
 .done{box-sizing:border-box;height:84px;display:flex;flex-direction:column;justify-content:center;padding:0 8px;border-radius:8px;margin:0 0 6px;color:#14201f}
 [hidden]{display:none}
@@ -34,7 +35,7 @@ body{color:#333}
 <div id="solved"></div><div id="grid"></div>
 <p id="lives"></p>
 <button id="mix">Shuffle</button><button id="clear">Deselect</button><button id="go">Submit</button>
-<div><button id="share" hidden>Share my results</button></div>
+<div><button id="share" hidden>Text my results</button></div>
 </div>
 </main>
 <script>
@@ -47,7 +48,7 @@ let groups,tiles,picked,lives,found,guesses,busy=false;
 // Used silently when the sheet can't be reached
 const BACKUP=[
 ['At a train station','Platform','Turnstile','Concourse','Timetable'],
-['Things with keys','Piano','Lock','Florida','Map'],
+['Things with keys','Piano','Keyboard','Florida','Map'],
 ['___board','Surf','Card','Dash','Clip'],
 ['Fruit anagrams','Reap','Mile','Cheap','Among']];
 
@@ -94,6 +95,7 @@ function draw(){
       t.el.onclick=()=>{if(!lives||busy)return;picked.has(t)?picked.delete(t):picked.size<4&&picked.add(t);paint()};
     }
     return t.el}));
+  tiles.forEach(t=>{let size=16;t.el.style.fontSize=size+'px';while(size>9&&t.el.scrollWidth>t.el.clientWidth)t.el.style.fontSize=(size-=.5)+'px'});
   paint();
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
