@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CNXNS</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect y='1' width='32' height='6' rx='3' fill='%23e07a5f'/><rect y='9' width='32' height='6' rx='3' fill='%2381b29a'/><rect y='17' width='32' height='6' rx='3' fill='%23f2cc8f'/><rect y='25' width='32' height='6' rx='3' fill='%238e9aca'/></svg>">
+<style>
+:root{--bg:#fff;--ink:#121212;--tile:#f1f1ec;--line:#8a8a82;color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Helvetica,Arial,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 12px;text-align:center}
+input{box-sizing:border-box;width:100%;padding:12px;font-size:16px;border:2px solid var(--line);border-radius:8px;background:var(--tile);color:var(--ink)}
+button{font:inherit;font-weight:bold;border:2px solid var(--line);background:var(--tile);color:var(--ink);border-radius:8px;padding:10px 14px;margin:4px;cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 8px}
+#grid button{margin:0;height:84px;border:0;text-transform:uppercase;padding:2px;font-size:clamp(11px,3.2vw,15px);overflow-wrap:anywhere}
+#grid button.on{background:#6b6a61;color:#fff}
+.done{box-sizing:border-box;height:84px;display:flex;flex-direction:column;justify-content:center;padding:0 8px;border-radius:8px;margin:0 0 6px;color:#14201f}
+[hidden]{display:none}
+#grid button{-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;transition:background-color .3s,color .3s}
+#grid button:focus:not(:focus-visible){outline:none}
+.done{animation:pop .8s ease}
+@keyframes pop{50%{transform:scale(1.03)}}
+button,input{font-family:Helvetica,Arial,sans-serif}
+#game>button,#share{border:1px solid #121212;background:#fff;border-radius:999px;padding:13px 22px}
+#game>#go{background:#121212;color:#fff}
+#game>#go:disabled{background:#fff;color:#8a8a82;border-color:#8a8a82;cursor:default}
+#lives{display:flex;justify-content:center;align-items:center;gap:10px;min-height:20px;color:#5a594e}
+#lives i{width:16px;height:16px;border-radius:50%;background:#5a594e}
+#lives i{transition:opacity .6s}
+body{color:#333}
+</style></head><body><main>
+<h1>CNXNS</h1>
+<p id="msg" role="status">Loading…</p>
+<div id="game" hidden>
+<div id="solved"></div><div id="grid"></div>
+<p id="lives"></p>
+<button id="mix">Shuffle</button><button id="clear">Deselect</button><button id="go">Submit</button>
+<div><button id="share" hidden>Text my results</button></div>
+</div>
+</main>
+<script>
+const SHEET_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vSm9jfvVv3PrjOAIlAFf8NrkKliX9ly1CkRHngjfsFX7Y3Tm-VvqCl2OxrKWoz9dovrOowrm8z5yeAR/pub?output=csv';
+
+const $=id=>document.getElementById(id),colors=['#e07a5f','#81b29a','#f2cc8f','#8e9aca'];
+let groups,tiles,picked,lives,found,guesses,busy=false;
+
+// Used silently when the sheet can't be reached
+const BACKUP=[
+['At a train station','Platform','Turnstile','Concourse','Timetable'],
+['Things with keys','Piano','Keyboard','Florida','Map'],
+['___board','Surf','Card','Dash','Clip'],
+['Fruit anagrams','Reap','Mile','Cheap','Among']];
+
+// Downloads the sheet as CSV and returns rows of [category, word, word, word, word]
+async function readSheet(url){
+  const res=await fetch(url,{cache:'no-store'});
+  if(!res.ok)throw new Error(res.status);
+  const rows=[[]];let cell='',quoted=false;
+  const text=await res.text();
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(quoted){if(c!='"')cell+=c;else if(text[i+1]=='"'){cell+='"';i++}else quoted=false}
+    else if(c=='"')quoted=true;
+    else if(c==','){rows.at(-1).push(cell);cell=''}
+    else if(c=='\n'){rows.at(-1).push(cell);cell='';rows.push([])}
+    else if(c!='\r')cell+=c}
+  rows.at(-1).push(cell);
+  return rows.map(r=>r.slice(0,5).map(v=>v.trim())).filter(r=>r.length==5&&r.every(Boolean));
+}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+async function load(){
+  if(!SHEET_URL){$('msg').textContent='Add your sheet link to SHEET_URL in the code.';return}
+  try{
+    let rows=await readSheet(SHEET_URL).catch(()=>BACKUP.map(r=>[...r]));
+    if(rows[0]&&/^(category|group|connection)$/i.test(rows[0][0]))rows.shift();
+    if(rows.length<4){$('msg').textContent='Need 4 full rows: category plus 4 words.';return}
+    groups=rows.slice(0,4).map((r,i)=>({name:r[0],words:r.slice(1),color:colors[i]}));
+    tiles=shuffle(groups.flatMap(g=>g.words.map(w=>({w,g}))));
+    picked=new Set();found=[];lives=4;guesses=[];busy=false;$('share').hidden=true;
+    $('solved').innerHTML='';$('game').hidden=false;$('msg').textContent='Create four groups of four!';draw();
+  }catch(e){$('msg').textContent='Couldn’t read the CSV. Open this page through a local server, not by double-clicking.'}
+}
+function paint(){
+  tiles.forEach(t=>{if(!t.el)return;t.el.className=picked.has(t)?'on':'';t.el.setAttribute('aria-pressed',picked.has(t))});
+  $('go').disabled=!lives||picked.size<4;
+  if(!$('lives').children?.length)$('lives').innerHTML='Mistakes Remaining:<i></i><i></i><i></i><i></i>';
+  [...($('lives').children||[])].forEach((d,i)=>d.style.opacity=i<lives?1:0);
+  $('lives').setAttribute('aria-label',lives+' mistakes remaining');
+}
+function draw(){
+  $('grid').replaceChildren(...tiles.map(t=>{
+    if(!t.el){
+      t.el=document.createElement('button');t.el.textContent=t.w;
+      t.el.onclick=()=>{if(!lives||busy)return;picked.has(t)?picked.delete(t):picked.size<4&&picked.add(t);paint()};
+    }
+    return t.el}));
+  paint();
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Reorders the tiles and slides each one from its old spot to its new one
+async function slide(order){
+  const old=new Map(order.map(t=>[t,t.el.getBoundingClientRect()]));
+  tiles=order;draw();
+  order.forEach(t=>{const a=old.get(t),b=t.el.getBoundingClientRect();
+    t.el.animate([{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},{transform:'none'}],{duration:900,easing:'ease-in-out'})});
+  await wait(1100);
+}
+// Lifts the guessed tiles, then shakes them
+async function shake(p){
+  const steps=[[0,0,0],[0,-8,.2],[0,-8,.35],[-6,-8,.45],[6,-8,.55],[-6,-8,.65],[6,-8,.75],[0,-8,.82],[0,0,1]];
+  p.forEach(t=>t.el.animate(steps.map(([x,y,offset])=>({transform:`translate(${x}px,${y}px)`,offset})),{duration:800,easing:'ease-in-out'}));
+  await wait(850);
+}
+function reveal(g){
+  found.push(g);tiles=tiles.filter(t=>t.g!=g);
+  const d=document.createElement('div'),b=document.createElement('strong'),s=document.createElement('div');
+  d.className='done';d.style.background=g.color;b.textContent=g.name;s.textContent=g.words.join(', ');
+  d.append(b,s);$('solved').append(d);
+}
+$('go').onclick=async()=>{
+  if(busy||!lives||picked.size<4)return;
+  busy=true;
+  const p=[...picked];
+  guesses.push(p.map(t=>['🟥','🟩','🟧','🟪'][groups.indexOf(t.g)]).join(''));
+  const most=Math.max(...groups.map(g=>p.filter(t=>t.g==g).length));
+  if(most==4){await slide([...p,...tiles.filter(t=>!picked.has(t))]);reveal(p[0].g);picked.clear();$('msg').textContent=tiles.length?'Create four groups of four!':'You solved it!'}
+  else{await shake(p);lives--;$('msg').textContent=most==3?'One away.':'Create four groups of four!';
+    if(!lives){picked.clear();paint();await wait(800);
+      for(const g of groups.filter(g=>!found.includes(g))){
+        await slide([...tiles.filter(t=>t.g==g),...tiles.filter(t=>t.g!=g)]);reveal(g);draw();await wait(700);
+      }$('msg').textContent='Out of guesses. Here are the answers.'}}
+  if(!lives||!tiles.length)$('share').hidden=false;
+  busy=false;draw();
+};
+$('share').onclick=async()=>{
+  const text='CNXNS\n'+guesses.join('\n');
+  try{
+    if(navigator.share)await navigator.share({text});
+    else{await navigator.clipboard.writeText(text);$('msg').textContent='Results copied. Paste them into a text.'}
+  }catch(e){if(e.name!='AbortError')location.href='sms:?&body='+encodeURIComponent(text)}
+};
+$('mix').onclick=()=>{if(!busy){shuffle(tiles);draw()}};
+$('clear').onclick=()=>{if(!busy){picked.clear();paint()}};
+load();
+</script></body></html>
