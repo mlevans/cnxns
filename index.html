@@ -25,6 +25,7 @@ button,input{font-family:Helvetica,Arial,sans-serif}
 #lives{display:flex;justify-content:center;align-items:center;gap:10px;min-height:20px;color:#5a594e}
 #lives i{width:16px;height:16px;border-radius:50%;background:#5a594e}
 #lives i{transition:opacity .6s}
+#lives[hidden]{display:none}
 body{color:#333}
 </style></head><body><main>
 <h1>CNXNS</h1>
@@ -37,6 +38,7 @@ body{color:#333}
 </div>
 </main>
 <script>
+// Paste your sheet's address-bar link (shared as: anyone with the link)
 const SHEET_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vSm9jfvVv3PrjOAIlAFf8NrkKliX9ly1CkRHngjfsFX7Y3Tm-VvqCl2OxrKWoz9dovrOowrm8z5yeAR/pub?output=csv';
 
 const $=id=>document.getElementById(id),colors=['#e07a5f','#81b29a','#f2cc8f','#8e9aca'];
@@ -74,7 +76,7 @@ async function load(){
     if(rows.length<4){$('msg').textContent='Need 4 full rows: category plus 4 words.';return}
     groups=rows.slice(0,4).map((r,i)=>({name:r[0],words:r.slice(1),color:colors[i]}));
     tiles=shuffle(groups.flatMap(g=>g.words.map(w=>({w,g}))));
-    picked=new Set();found=[];lives=4;guesses=[];busy=false;$('share').hidden=true;
+    picked=new Set();found=[];lives=4;guesses=[];busy=false;$('share').hidden=true;$('lives').hidden=false;
     $('solved').innerHTML='';$('game').hidden=false;$('msg').textContent='Create four groups of four!';draw();
   }catch(e){$('msg').textContent='Couldn’t read the CSV. Open this page through a local server, not by double-clicking.'}
 }
@@ -127,7 +129,7 @@ $('go').onclick=async()=>{
       for(const g of groups.filter(g=>!found.includes(g))){
         await slide([...tiles.filter(t=>t.g==g),...tiles.filter(t=>t.g!=g)]);reveal(g);draw();await wait(700);
       }$('msg').textContent='Out of guesses. Here are the answers.'}}
-  if(!lives||!tiles.length)$('share').hidden=false;
+  if(!lives||!tiles.length){$('share').hidden=false;$('lives').hidden=true}
   busy=false;draw();
 };
 $('share').onclick=async()=>{
